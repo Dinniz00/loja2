@@ -1,0 +1,431 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lapetite Lanches - Delivery Ipiranga/Grajaú SP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <style>
+        :root { --primary: #FF6B35; --secondary: #2C2C2C; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); }
+        .navbar { background: var(--primary) !important; }
+        .hero { background: url('https://images.unsplash.com/photo-1553979459-d2229ba7433b?w=1200') center/cover; height: 60vh; color: white; }
+        .card { border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.1); transition: transform 0.3s; }
+        .card:hover { transform: translateY(-10px); }
+        .btn-primary { background: var(--primary); border: none; }
+        .btn-success { background: #28a745; }
+        .admin-panel { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); }
+        #qrcode { max-width: 200px; }
+        .map-placeholder { height: 300px; background: #eee; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+        @media (max-width: 768px) { .hero { height: 40vh; font-size: 0.9em; } }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand fw-bold fs-3" href="#"><i class="fas fa-utensils"></i> Lapetite Lanches</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="#cardapio">Cardápio</a>
+                <a class="nav-link" href="#" id="cartLink"><i class="fas fa-shopping-cart"></i> Carrinho (<span id="cartCount">0</span>)</a>
+                <a class="nav-link" href="#" onclick="showAdmin()"><i class="fas fa-cog"></i> Admin</a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero text-center text-white d-flex align-items-center justify-content-center">
+        <div>
+            <h1 class="display-4 fw-bold mb-4">Delivery Rápido!</h1>
+            <p class="lead mb-4">Pastéis crocantes, lanches quentes no Ipiranga/Grajaú - SP</p>
+            <button class="btn btn-light btn-lg px-5" onclick="scrollToCardapio()">Peça Agora <i class="fas fa-arrow-down"></i></button>
+        </div>
+    </section>
+
+    <div class="container my-5">
+        <!-- Cardápio -->
+        <section id="cardapio">
+            <h2 class="text-center mb-5"><i class="fas fa-list"></i> Nosso Cardápio</h2>
+            <div class="row" id="produtosList"></div>
+        </section>
+
+        <!-- Carrinho -->
+        <section id="carrinho" class="row justify-content-center" style="display:none;">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h4><i class="fas fa-shopping-cart"></i> Seu Carrinho</h4>
+                    </div>
+                    <div class="card-body" id="cartItems"></div>
+                    <div class="card-footer d-flex justify-content-between align-items-center">
+                        <div>
+                            <div>Total: R$ <span id="total">0</span></div>
+                            <div>Taxa entrega: R$ <span id="taxa">0</span></div>
+                            <strong>Pedido Total: R$ <span id="grandTotal">0</span></strong>
+                        </div>
+                        <input type="text" id="endereco" class="form-control w-50 me-2" placeholder="Endereço completo de entrega">
+                        <button class="btn btn-success" onclick="finalizarPedido()">Finalizar Pedido</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pagamento -->
+        <section id="pagamento" style="display:none;" class="row justify-content-center">
+            <div class="col-lg-6">
+                <div class="card admin-panel">
+                    <div class="card-header bg-primary text-white text-center">
+                        <h4>Forma de Pagamento</h4>
+                    </div>
+                    <div class="card-body">
+                        <button class="btn btn-success w-100 mb-3" onclick="pagarPix()">
+                            <i class="fab fa-pix"></i> Pagar com Pix
+                        </button>
+                        <button class="btn btn-info w-100 mb-3" onclick="pagarCartao()">
+                            <i class="fas fa-credit-card"></i> Cartão (Stripe/MP)
+                        </button>
+                        <button class="btn btn-warning w-100" onclick="pagarBoleto()">
+                            <i class="fas fa-file-invoice"></i> Boleto
+                        </button>
+                        <div id="qrcode" class="text-center mt-4"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Admin Panel -->
+        <div id="adminPanel" class="admin-panel mx-auto" style="max-width:800px; display:none;">
+            <h4 class="text-center mb-4">Painel Admin - Senha: admin123</h4>
+            <button class="btn btn-danger w-100 mb-3" onclick="logout()">Sair</button>
+
+            <!-- Estoque -->
+            <h5>Estoque Atual</h5>
+            <div id="estoqueAtual" class="mb-4"></div>
+
+            <!-- Gerenciar Produtos -->
+            <h5>Gerenciar Produtos</h5>
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <input type="text" id="newNome" class="form-control mb-2" placeholder="Nome">
+                    <input type="number" id="newPreco" class="form-control mb-2" placeholder="Preço" step="0.01">
+                    <input type="text" id="newIngredientes" class="form-control mb-2" placeholder="Ingredientes JSON ex: {carne:0.1}">
+                </div>
+                <div class="col-md-6">
+                    <input type="text" id="newCategoria" class="form-control mb-2" placeholder="Categoria">
+                    <input type="url" id="newFoto" class="form-control mb-2" placeholder="URL Foto">
+                    <input type="text" id="newDescricao" class="form-control mb-2" placeholder="Descrição">
+                </div>
+            </div>
+            <button class="btn btn-primary me-2" onclick="addProduto()">Adicionar Produto</button>
+            <button class="btn btn-warning" onclick="salvarDados()">Salvar Alterações</button>
+
+            <!-- Vendas do Dia -->
+            <h5 class="mt-4">Vendas do Dia</h5>
+            <div id="vendasDia"></div>
+
+            <!-- Histórico Pedidos -->
+            <h5>Histórico Pedidos</h5>
+            <div id="historicoPedidos"></div>
+
+            <!-- Mapa Área -->
+            <h5>Área de Entrega</h5>
+            <div class="map-placeholder">
+                <i class="fas fa-map-marker-alt fa-3x text-muted"></i><br>
+                Ipiranga / Grajaú - SP<br>
+                <small>Taxas: R$8 (até 3km), R$10 (até 5km), R$12+</small>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ✅ DADOS INICIAIS CORRIGIDOS - SEM JSON.parse()
+        let data = {
+            "produtos": [
+                {"id": 1, "nome": "Pastel de Carne", "categoria": "Salgados", "preco": 8.0, "foto": "https://via.placeholder.com/300x200?text=Pastel+Carne", "descricao": "Pastel crocante recheado com carne moída temperada.", "ingredientes": {"carne": 0.1, "massa": 0.05, "cebola": 0.01}},
+                {"id": 2, "nome": "Pastel de Calabresa", "categoria": "Salgados", "preco": 9.0, "foto": "https://via.placeholder.com/300x200?text=Pastel+Calabresa", "descricao": "Calabresa fatiada com queijo e orégano.", "ingredientes": {"calabresa": 0.08, "queijo": 0.03, "massa": 0.05}},
+                {"id": 3, "nome": "Pastel de Catupiry", "categoria": "Salgados", "preco": 10.0, "foto": "https://via.placeholder.com/300x200?text=Pastel+Catupiry", "descricao": "Cremoso catupiry puro.", "ingredientes": {"catupiry": 0.06, "massa": 0.05}},
+                {"id": 4, "nome": "Pastel de Queijo", "categoria": "Salgados", "preco": 7.5, "foto": "https://via.placeholder.com/300x200?text=Pastel+Queijo", "descricao": "Queijo muçarela derretido.", "ingredientes": {"queijo": 0.05, "massa": 0.05}},
+                {"id": 5, "nome": "X-Tudo", "categoria": "Lanches", "preco": 18.0, "foto": "https://via.placeholder.com/300x200?text=X-Tudo", "descricao": "Pão com tudo: carne, queijo, presunto, ovo, milho.", "ingredientes": {"carne": 0.15, "queijo": 0.04, "ovo": 0.05, "milho": 0.02}},
+                {"id": 6, "nome": "Hot Dog", "categoria": "Lanches", "preco": 12.0, "foto": "https://via.placeholder.com/300x200?text=Hot+Dog", "descricao": "Pão com salsicha, vinagrete, milho e batata palha.", "ingredientes": {"salsicha": 0.1, "milho": 0.02, "batata": 0.03}},
+                {"id": 7, "nome": "Hambúrguer Simples", "categoria": "Lanches", "preco": 15.0, "foto": "https://via.placeholder.com/300x200?text=Hamburguer", "descricao": "Carne, queijo, alface, tomate.", "ingredientes": {"carne": 0.12, "queijo": 0.04, "alface": 0.01}},
+                {"id": 8, "nome": "Refrigerante 350ml", "categoria": "Bebidas", "preco": 5.0, "foto": "https://via.placeholder.com/300x200?text=Refri", "descricao": "Coca-Cola gelada.", "ingredientes": {}},
+                {"id": 9, "nome": "Água", "categoria": "Bebidas", "preco": 3.0, "foto": "https://via.placeholder.com/300x200?text=Agua", "descricao": "Água mineral.", "ingredientes": {}},
+                {"id": 10, "nome": "Pastel Doce Goiabada", "categoria": "Doces", "preco": 7.0, "foto": "https://via.placeholder.com/300x200?text=Pastel+Goiabada", "descricao": "Goiabada com queijo.", "ingredientes": {"goiabada": 0.05, "queijo": 0.03, "massa": 0.05}}
+            ],
+            "estoque": {"carne": 50, "massa": 100, "queijo": 20, "calabresa": 15, "catupiry": 10, "ovo": 5, "milho": 8, "salsicha": 10, "batata": 12, "alface": 5, "tomate": 6, "frango": 20, "goiabada": 8},
+            "pedidos": [],
+            "vendas_dia": []
+        };
+        
+        let carrinho = [];
+        let usuarioLogado = false;
+
+        // Carregar dados do localStorage
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('lapetiteData');
+                if (saved) {
+                    data = JSON.parse(saved);
+                }
+            } catch(e) {
+                console.log('Erro ao carregar dados:', e);
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('lapetiteData', JSON.stringify(data));
+        }
+
+        // Renderizar produtos
+        function renderProdutos() {
+            const container = document.getElementById('produtosList');
+            let html = '';
+            const categorias = [...new Set(data.produtos.map(p => p.categoria))];
+
+            categorias.forEach(cat => {
+                html += `<h4 class="mt-4 mb-3 text-center text-muted">${cat}</h4>`;
+                data.produtos.filter(p => p.categoria === cat).forEach(prod => {
+                    const indisponivel = checkEstoque(prod);
+                    html += `
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="card h-100">
+                                <img src="${prod.foto}" class="card-img-top" alt="${prod.nome}" onerror="this.src='https://via.placeholder.com/300x200?text=Sem+Imagem'">
+                                <div class="card-body">
+                                    <h5 class="card-title">${prod.nome}</h5>
+                                    <p class="card-text">${prod.descricao}</p>
+                                    <p class="fw-bold text-success fs-4">R$ ${prod.preco.toFixed(2)}</p>
+                                    <small class="text-muted">Ingredientes: ${Object.entries(prod.ingredientes).map(([k,v]) => `${k} ${v*1000}g`).join(', ') || 'N/A'}</small>
+                                    ${indisponivel ? '<span class="badge bg-danger">Indisponível</span>' : ''}
+                                </div>
+                                <div class="card-footer">
+                                    <button class="btn btn-primary w-100 ${indisponivel ? 'disabled' : ''}" onclick="addToCart(${prod.id})">
+                                        <i class="fas fa-cart-plus"></i> Adicionar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+            });
+            container.innerHTML = html;
+        }
+
+        // Verificar estoque
+        function checkEstoque(prod) {
+            for (let [ing, qtd] of Object.entries(prod.ingredientes)) {
+                if ((data.estoque[ing] || 0) < qtd) return true;
+            }
+            return false;
+        }
+
+        // Adicionar ao carrinho
+        function addToCart(id) {
+            const prod = data.produtos.find(p => p.id === id);
+            if (checkEstoque(prod)) {
+                alert('Produto indisponível! Estoque insuficiente.');
+                return;
+            }
+
+            // Subtrair estoque temporariamente
+            for (let [ing, qtd] of Object.entries(prod.ingredientes)) {
+                data.estoque[ing] = (data.estoque[ing] || 0) - qtd;
+            }
+
+            carrinho.push(prod);
+            updateCart();
+            renderProdutos();
+        }
+
+        // Atualizar carrinho
+        function updateCart() {
+            document.getElementById('cartCount').textContent = carrinho.length;
+            const container = document.getElementById('cartItems');
+            let html = '';
+            let total = 0;
+
+            carrinho.forEach((item, index) => {
+                total += item.preco;
+                html += `
+                    <div class="d-flex justify-content-between align-items-center mb-3 p-3 border rounded">
+                        <div>
+                            <h6>${item.nome}</h6>
+                            <small>R$ ${item.preco.toFixed(2)}</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="removeFromCart(${index})">Remover</button>
+                    </div>`;
+            });
+
+            html += `<hr><strong>Total itens: R$ ${total.toFixed(2)}</strong>`;
+            container.innerHTML = html;
+            document.getElementById('total').textContent = total.toFixed(2);
+
+            const endereco = document.getElementById('endereco').value;
+            const taxa = endereco ? 8 : 0;
+            document.getElementById('taxa').textContent = taxa.toFixed(2);
+            document.getElementById('grandTotal').textContent = (total + taxa).toFixed(2);
+        }
+
+        function removeFromCart(index) {
+            const item = carrinho.splice(index, 1)[0];
+            // Devolver estoque
+            for (let [ing, qtd] of Object.entries(item.ingredientes)) {
+                data.estoque[ing] = (data.estoque[ing] || 0) + qtd;
+            }
+            updateCart();
+            renderProdutos();
+        }
+
+        function finalizarPedido() {
+            if (carrinho.length === 0) return alert('Carrinho vazio!');
+            if (!document.getElementById('endereco').value) return alert('Informe o endereço!');
+
+            document.getElementById('carrinho').style.display = 'none';
+            document.getElementById('pagamento').style.display = 'block';
+        }
+
+        // Pagamentos
+        function pagarPix() {
+            const total = parseFloat(document.getElementById('grandTotal').textContent);
+            const payload = {
+                pixKey: 'lapetitelanches@pix.banco.com',
+                merchantName: 'Lapetite Lanches Delivery',
+                merchantCity: 'Sao Paulo',
+                txid: 'PED' + Date.now(),
+                value: total
+            };
+
+            const pixString = `000201010212${payload.pixKey.length.toString().padStart(2,'0')}${payload.pixKey}5204000053039865403${(total*100).toFixed(0).padStart(10,'0')}5802BR5913Lapetite Lanches Delivery60${payload.txid}62070503***6304ABCD`;
+
+            document.getElementById('qrcode').innerHTML = '';
+            QRCode.toCanvas(document.getElementById('qrcode'), pixString, { width: 200 });
+
+            document.querySelector('#pagamento .card-body').innerHTML += `
+                <div class="alert alert-info mt-3">
+                    Escaneie o QR Code com seu app banco. Após pagamento, clique em Confirmar.
+                    <br><small>Pix para: lapetitelanches@pix.banco.com</small>
+                </div>
+                <button class="btn btn-success w-100 mt-3" onclick="confirmarPagamento('Pix')">Confirmar Pagamento</button>`;
+        }
+
+        function pagarCartao() {
+            alert('Simulação: Redirecionando para Stripe/Mercado Pago... Pagamento aprovado!');
+            confirmarPagamento('Cartão');
+        }
+
+        function pagarBoleto() {
+            alert('Boleto gerado! Enviado por email. Pague em 1 dia.');
+            confirmarPagamento('Boleto');
+        }
+
+        function confirmarPagamento(metodo) {
+            const resumo = {
+                itens: carrinho.map(p => `${p.nome} R$${p.preco}`),
+                total: document.getElementById('grandTotal').textContent,
+                endereco: document.getElementById('endereco').value,
+                metodo: metodo,
+                timestamp: new Date().toLocaleString('pt-BR')
+            };
+
+            data.pedidos.push(resumo);
+            data.vendas_dia.push({total: parseFloat(document.getElementById('grandTotal').textContent), data: new Date().toDateString()});
+
+            const mensagem = `🆕 NOVO PEDIDO!%0A%0A${resumo.itens.join('%0A')}%0A%0ATotal: R$ ${resumo.total}%0AEndereço: ${resumo.endereco}%0APagamento: ${metodo}%0A%0AConfirme! 📱`;
+            window.open(`https://wa.me/5511999999999?text=${mensagem}`, '_blank');
+
+            alert('Pedido enviado para WhatsApp da loja! Obrigado!');
+            carrinho = [];
+            document.getElementById('pagamento').style.display = 'none';
+            document.getElementById('cardapio').style.display = 'block';
+            updateCart();
+        }
+
+        // Admin
+        function showAdmin() {
+            const senha = prompt('Senha Admin:');
+            if (senha === 'admin123') {
+                usuarioLogado = true;
+                document.getElementById('adminPanel').style.display = 'block';
+                renderAdmin();
+            } else {
+                alert('Senha incorreta!');
+            }
+        }
+
+        function logout() {
+            usuarioLogado = false;
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+
+        function renderAdmin() {
+            // Estoque
+            let estoqueHtml = '<div class="row">';
+            for (let [ing, qtd] of Object.entries(data.estoque)) {
+                const baixa = qtd < 5 ? 'bg-danger text-white' : '';
+                estoqueHtml += `<div class="col-md-3 mb-2"><span class="badge ${baixa}">${ing}: ${qtd.toFixed(1)}kg</span></div>`;
+            }
+            estoqueHtml += '</div>';
+            document.getElementById('estoqueAtual').innerHTML = estoqueHtml;
+
+            // Vendas dia
+            document.getElementById('vendasDia').innerHTML = `<p>Total hoje: R$ ${data.vendas_dia.reduce((sum, v) => sum + v.total, 0).toFixed(2)}</p>`;
+
+            // Histórico
+            document.getElementById('historicoPedidos').innerHTML = data.pedidos.slice(-5).map(p => `<div class="border p-2 mb-2 small">${p.timestamp} - R$${p.total}</div>`).join('');
+        }
+
+        function addProduto() {
+            try {
+                const novo = {
+                    id: Date.now(),
+                    nome: document.getElementById('newNome').value,
+                    preco: parseFloat(document.getElementById('newPreco').value) || 0,
+                    categoria: document.getElementById('newCategoria').value || 'Geral',
+                    foto: document.getElementById('newFoto').value || 'https://via.placeholder.com/300x200?text=Sem+Imagem',
+                    descricao: document.getElementById('newDescricao').value || 'Novo produto',
+                    ingredientes: JSON.parse(document.getElementById('newIngredientes').value || '{}')
+                };
+                data.produtos.push(novo);
+                renderProdutos();
+                renderAdmin();
+                alert('Produto adicionado!');
+                
+                // Limpar campos
+                document.getElementById('newNome').value = '';
+                document.getElementById('newPreco').value = '';
+                document.getElementById('newIngredientes').value = '';
+                document.getElementById('newCategoria').value = '';
+                document.getElementById('newFoto').value = '';
+                document.getElementById('newDescricao').value = '';
+            } catch(e) {
+                alert('Erro nos ingredientes JSON: ' + e.message);
+            }
+        }
+
+        function salvarDados() {
+            saveData();
+            alert('Dados salvos!');
+        }
+
+        // Utils
+        function scrollToCardapio() {
+            document.getElementById('cardapio').scrollIntoView({behavior: 'smooth'});
+        }
+
+        // Evento do carrinho ✅ CORRIGIDO
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('cartLink').addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('cardapio').style.display = 'none';
+                document.getElementById('carrinho').style.display = 'block';
+                updateCart();
+            });
+        });
+
+        // Init
+        loadData();
+        renderProdutos();
+        updateCart();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
